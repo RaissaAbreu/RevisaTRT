@@ -67,8 +67,8 @@ enum class Filtro(val rotulo: String, val teste: (PontoResumo) -> Boolean) {
 fun DisciplinaTela(id: Long, nav: Nav) {
     val repo = LocalRepo.current
     val escopo = rememberCoroutineScope()
-    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle(emptyList())
-    val todos by repo.pontos.collectAsStateWithLifecycle(emptyList())
+    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle()
+    val todos by repo.pontos.collectAsStateWithLifecycle()
     val d = disciplinas.find { it.id == id }
     val pontos = todos.filter { it.ponto.disciplinaId == id }.sortedWith(Analise.ordemImportancia)
     var filtro by rememberSaveable { mutableStateOf(Filtro.TODOS) }
@@ -139,8 +139,8 @@ private enum class Grupo(val rotulo: String, val teste: (PontoResumo) -> Boolean
 fun RevisarTela(nav: Nav) {
     val repo = LocalRepo.current
     val escopo = rememberCoroutineScope()
-    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle(emptyList())
-    val pontos by repo.pontos.collectAsStateWithLifecycle(emptyList())
+    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle()
+    val pontos by repo.pontos.collectAsStateWithLifecycle()
     val nomes = disciplinas.associate { it.id to it.nome }
     val sit = situacoes(disciplinas, pontos).filter { it.total > 0 }
     var grupo by rememberSaveable { mutableStateOf<String?>(null) }
@@ -198,9 +198,10 @@ fun RevisarTela(nav: Nav) {
 fun BuscaTela(nav: Nav) {
     val repo = LocalRepo.current
     val escopo = rememberCoroutineScope()
-    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle(emptyList())
-    val pontos by repo.pontos.collectAsStateWithLifecycle(emptyList())
-    val anotacoes by repo.anotacoes.collectAsStateWithLifecycle(emptyList())
+    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle()
+    val pontos by repo.pontos.collectAsStateWithLifecycle()
+    val anotacoes by repo.anotacoes.collectAsStateWithLifecycle()
+    val textos by remember { repo.dao.textosLei() }.collectAsStateWithLifecycle(emptyList())
     val nomes = disciplinas.associate { it.id to it.nome }
     var termo by rememberSaveable { mutableStateOf("") }
     val foco = remember { FocusRequester() }
@@ -209,12 +210,13 @@ fun BuscaTela(nav: Nav) {
     val palavras = Analise.normalizar(termo).split(Regex("\\s+")).filter { it.isNotBlank() }
     // índice normalizado (sem acento, minúsculo): só é refeito quando o conteúdo muda, não a cada revisão
     val conteudo = remember(pontos) { pontos.map { it.ponto.copy(favorito = false) } }
-    val indice = remember(conteudo, anotacoes) {
+    val indice = remember(conteudo, anotacoes, textos) {
         val notasPorPonto = anotacoes.groupBy { it.pontoId }
+        val textoPorPonto = textos.associate { it.id to it.textoLei }
         conteudo.map { p ->
             val campos = listOf(
                 "título" to p.titulo, "o que a FCC cobra" to p.oQueCai, "pegadinhas" to p.atencao,
-                "texto da lei" to p.textoLei, "onde caiu" to p.ondeCaiu + " " + p.outrasProvas, "vigência" to p.vigencia,
+                "texto da lei" to (textoPorPonto[p.id] ?: ""), "onde caiu" to p.ondeCaiu + " " + p.outrasProvas, "vigência" to p.vigencia,
             ) + notasPorPonto[p.id].orEmpty().map { "anotação" to it.texto }
             val norm = campos.map { (nome, t) -> nome to Analise.normalizar(t) }
             Triple(p.id, norm, norm.joinToString(" ") { it.second })
@@ -275,8 +277,8 @@ fun BuscaTela(nav: Nav) {
 fun FavoritosTela(nav: Nav) {
     val repo = LocalRepo.current
     val escopo = rememberCoroutineScope()
-    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle(emptyList())
-    val pontos by repo.pontos.collectAsStateWithLifecycle(emptyList())
+    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle()
+    val pontos by repo.pontos.collectAsStateWithLifecycle()
     val ordem = disciplinas.associate { it.id to it.ordem }
     val nomes = disciplinas.associate { it.id to it.nome }
     val favs = pontos.filter { it.ponto.favorito }

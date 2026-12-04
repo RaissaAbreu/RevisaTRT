@@ -64,6 +64,7 @@ import app.revisatrt.data.Ajustes
 import app.revisatrt.data.CorTema
 import app.revisatrt.data.Lembrete
 import app.revisatrt.data.Tema
+import app.revisatrt.data.TamanhoFonte
 import app.revisatrt.notify.Lembretes
 import app.revisatrt.ui.LocalRepo
 import app.revisatrt.ui.TituloSecao
@@ -138,6 +139,25 @@ fun AjustesTela() {
                             Text(c.rotulo, style = MaterialTheme.typography.labelSmall)
                         }
                     }
+                }
+            }
+
+            item {
+                Text("Tamanho da fonte", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TamanhoFonte.entries.forEach { f ->
+                        FilterChip(selected = a.fonte == f, onClick = { salvar(a.copy(fonte = f)) }, label = { Text(f.rotulo) })
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(14.dp)
+                ) {
+                    Text("Prévia", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                    ParagrafoLei("Art. 129 - Todo empregado terá direito anualmente ao gozo de um período de férias, sem prejuízo da remuneração.")
                 }
             }
 

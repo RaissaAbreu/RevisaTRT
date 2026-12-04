@@ -104,7 +104,7 @@ fun PontoTela(id: Long, nav: Nav) {
     val ponto by repo.dao.ponto(id).collectAsStateWithLifecycle(null)
     val revisoes by remember(id) { repo.dao.revisoesDo(id) }.collectAsStateWithLifecycle(emptyList())
     val notas by remember(id) { repo.dao.anotacoesDo(id) }.collectAsStateWithLifecycle(emptyList())
-    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle(emptyList())
+    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle()
     val p = ponto ?: return
     val disc = disciplinas.find { it.id == p.disciplinaId }
 

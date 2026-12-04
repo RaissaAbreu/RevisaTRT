@@ -12,6 +12,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
+data class TextoDoPonto(val id: Long, val textoLei: String)
+
 @Dao
 interface EstudoDao {
     // ---- Disciplinas
@@ -30,7 +32,7 @@ interface EstudoDao {
     // ---- Pontos
     @Query(
         """
-        SELECT p.*,
+        SELECT p.id, p.chave, p.disciplinaId, p.ordem, p.titulo, p.oQueCai, p.importancia, p.cadernos, p.questoes, p.areaJudiciaria, p.oficialJustica, p.vigencia, p.atencao, p.ondeCaiu, p.outrasProvas, '' AS textoLei, p.textoEditado, p.favorito, p.editado, p.oculto, p.criadoEm, p.atualizadoEm, p.pendente,
           (SELECT MAX(r.data) FROM revisao r WHERE r.pontoId = p.id AND r.apagada = 0) AS ultimaRevisao,
           (SELECT r.avaliacao FROM revisao r WHERE r.pontoId = p.id AND r.apagada = 0 ORDER BY r.data DESC LIMIT 1) AS ultimaAvaliacao,
           (SELECT COUNT(*) FROM revisao r WHERE r.pontoId = p.id AND r.apagada = 0) AS totalRevisoes,
@@ -39,6 +41,10 @@ interface EstudoDao {
         """
     )
     fun pontosResumo(): Flow<List<PontoResumo>>
+    // (sem o texto da lei: as listas não precisam dele e ele soma milhões de caracteres)
+
+    @Query("SELECT id, textoLei FROM ponto WHERE oculto = 0 AND textoLei != ''")
+    fun textosLei(): Flow<List<TextoDoPonto>>
 
     @Query("SELECT * FROM ponto WHERE id = :id")
     fun ponto(id: Long): Flow<Ponto?>

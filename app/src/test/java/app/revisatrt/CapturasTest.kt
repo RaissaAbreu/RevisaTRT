@@ -67,7 +67,7 @@ class CapturasTest {
             repo.favoritar(pontos["trabalho-42"]!!.id, true)
             repo.favoritar(pontos["trabalho-1"]!!.id, true)
 
-            val resumo = repo.pontos.first()
+            val resumo = repo.dao.pontosResumo().first()
             assertTrue(resumo.first { it.ponto.chave == "trabalho-2" }.atencao)
             assertEquals(30, Analise.faixaAtraso(resumo.first { it.ponto.chave == "trabalho-3" }.ultimaRevisao))
         }
@@ -136,7 +136,10 @@ class CapturasTest {
         // Direitos Humanos: texto da lei e leitor com busca
         regra.onNodeWithText("Busca").performClick()
         esperar("resultado(s)")
-        regra.onNodeWithText("terceirização").performTextReplacement("San José")
+        // termo que só aparece no texto da lei (confere a busca no texto, que agora vem de consulta própria)
+        regra.onNodeWithText("terceirização").performTextReplacement("Ninguém deve ser detido por dívida")
+        esperar("Encontrado em: texto da lei")
+        regra.onNodeWithText("Ninguém deve ser detido por dívida").performTextReplacement("San José")
         esperar("Convenção Americana")
         regra.onAllNodesWithText("Convenção Americana sobre Direitos Humanos (Pacto", substring = true)[0].performScrollTo().performClick()
         esperar("Texto da lei")
@@ -153,6 +156,23 @@ class CapturasTest {
         regra.onNodeWithText("Ajustes").performClick()
         esperar("Aparência")
         foto("09-ajustes")
+
+        // Fonte extragrande: as telas continuam legíveis e sem cortes
+        regra.onNodeWithText("Extragrande").performClick()
+        regra.waitUntil(5_000) { runBlocking { repo.ajustes.first().fonte == app.revisatrt.data.TamanhoFonte.EXTRAGRANDE } }
+        foto("09b-ajustes-fonte-extragrande")
+        regra.onNodeWithText("Início").performClick()
+        esperar("Conhecimentos Específicos")
+        foto("01b-inicio-fonte-extragrande")
+        regra.onNodeWithText("Direito do Trabalho").performClick()
+        esperar("Nunca revisados")
+        regra.onNodeWithText("CLT, arts. 129 a 145", substring = true).performClick()
+        esperar("O que a FCC cobra")
+        rolarAte("Art. 130")
+        foto("04e-ponto-fonte-extragrande")
+        regra.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        regra.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        runBlocking { repo.salvarAjustes(repo.ajustes.first().copy(fonte = app.revisatrt.data.TamanhoFonte.MEDIA)) }
 
         runBlocking {
             val a = repo.ajustes.first()

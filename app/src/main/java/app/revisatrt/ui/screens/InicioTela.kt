@@ -69,9 +69,9 @@ fun situacoes(disciplinas: List<Disciplina>, pontos: List<PontoResumo>): List<Si
 @Composable
 fun InicioTela(nav: Nav) {
     val repo = LocalRepo.current
-    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle(emptyList())
-    val pontos by repo.pontos.collectAsStateWithLifecycle(emptyList())
-    val revisoes by repo.revisoes.collectAsStateWithLifecycle(emptyList())
+    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle()
+    val pontos by repo.pontos.collectAsStateWithLifecycle()
+    val revisoes by repo.revisoes.collectAsStateWithLifecycle()
     val ajustes by repo.ajustes.collectAsStateWithLifecycle(Ajustes())
     val cores = LocalCores.current
 

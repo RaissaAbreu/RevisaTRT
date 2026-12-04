@@ -7,6 +7,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.revisatrt.data.Ajustes
 import app.revisatrt.data.Repositorio
@@ -45,8 +47,11 @@ class MainActivity : ComponentActivity() {
         val repo = (application as RevisaApp).repo
         setContent {
             val ajustes by repo.ajustes.collectAsStateWithLifecycle(initialValue = Ajustes())
+            // tamanho das letras escolhido em Ajustes, somado ao do Android
+            val densidade = LocalDensity.current
+            val escala = Density(densidade.density, densidade.fontScale * ajustes.fonte.fator)
             RevisaTheme(ajustes.tema, ajustes.cor) {
-                CompositionLocalProvider(LocalRepo provides repo) {
+                CompositionLocalProvider(LocalRepo provides repo, LocalDensity provides escala) {
                     AppNavegacao()
                 }
             }

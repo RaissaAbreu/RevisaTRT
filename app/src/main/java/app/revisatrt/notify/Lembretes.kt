@@ -85,8 +85,8 @@ object Lembretes {
         val repo = Repositorio(context)
         val ajustes = repo.ajustes.first()
         if (!ajustes.notificacoes) return
-        val revisoes = repo.revisoes.first()
-        val pontos = repo.pontos.first()
+        val revisoes = repo.dao.revisoes().first()
+        val pontos = repo.dao.pontosResumo().first()
         val hoje = Analise.revisadosHoje(revisoes)
         val meta = ajustes.metaDiaria
         val atrasados = pontos.count { Analise.faixaAtraso(it.ultimaRevisao) > 0 }

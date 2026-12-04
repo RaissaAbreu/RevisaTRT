@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 fun EditarPontoTela(id: Long, disciplinaInicial: Long, nav: Nav) {
     val repo = LocalRepo.current
     val escopo = rememberCoroutineScope()
-    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle(emptyList())
+    val disciplinas by repo.disciplinas.collectAsStateWithLifecycle()
 
     var original by rememberSaveable { mutableStateOf<Long?>(null) } // marca que já carregou
     var disciplinaId by rememberSaveable { mutableStateOf(disciplinaInicial) }

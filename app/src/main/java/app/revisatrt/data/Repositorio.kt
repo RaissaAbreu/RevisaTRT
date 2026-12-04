@@ -3,6 +3,11 @@ package app.revisatrt.data
 import android.content.Context
 import android.net.Uri
 import androidx.room.withTransaction
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -66,10 +71,13 @@ class Repositorio(private val context: Context) {
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
-    val disciplinas = dao.disciplinas()
-    val pontos = dao.pontosResumo()
-    val revisoes = dao.revisoes()
-    val anotacoes = dao.anotacoes()
+    // Guardados em memória entre as telas (voltar ao Início não recarrega nem pisca)
+    private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val manter = SharingStarted.WhileSubscribed(60_000)
+    val disciplinas = dao.disciplinas().stateIn(escopo, manter, emptyList())
+    val pontos = dao.pontosResumo().stateIn(escopo, manter, emptyList())
+    val revisoes = dao.revisoes().stateIn(escopo, manter, emptyList())
+    val anotacoes = dao.anotacoes().stateIn(escopo, manter, emptyList())
     val ajustes = ajustesRepo.ajustes
 
     /**

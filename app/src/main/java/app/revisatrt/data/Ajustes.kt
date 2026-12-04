@@ -15,6 +15,11 @@ import kotlinx.serialization.json.Json
 
 enum class Tema(val rotulo: String) { SISTEMA("Seguir o sistema"), CLARO("Claro"), ESCURO("Escuro") }
 
+/** Tamanho das letras no app (multiplica o tamanho configurado no Android). */
+enum class TamanhoFonte(val rotulo: String, val fator: Float) {
+    PEQUENA("Pequena", 0.88f), MEDIA("Média", 1.0f), GRANDE("Grande", 1.15f), EXTRAGRANDE("Extragrande", 1.3f)
+}
+
 enum class CorTema(val rotulo: String) { ROSA("Rosa bebê"), AZUL("Azul bebê"), VERDE("Verde-água"), ROXO("Roxo claro") }
 
 /** Lembrete: horário + dias da semana (1 = segunda ... 7 = domingo). */
@@ -31,6 +36,7 @@ data class Lembrete(
 data class Ajustes(
     val tema: Tema = Tema.SISTEMA,
     val cor: CorTema = CorTema.ROSA,
+    val fonte: TamanhoFonte = TamanhoFonte.MEDIA,
     val metaDiaria: Int = 15,
     val metaSemanal: Int = 80,
     val notificacoes: Boolean = false,
@@ -43,6 +49,7 @@ private val Context.dataStore by preferencesDataStore("ajustes")
 class AjustesRepo(private val context: Context) {
     private val kTema = stringPreferencesKey("tema")
     private val kCor = stringPreferencesKey("cor")
+    private val kFonte = stringPreferencesKey("fonte")
     private val kMeta = intPreferencesKey("meta_diaria")
     private val kMetaSemanal = intPreferencesKey("meta_semanal")
     private val kNotif = booleanPreferencesKey("notificacoes")
@@ -57,6 +64,7 @@ class AjustesRepo(private val context: Context) {
         Ajustes(
             tema = p[kTema]?.let { runCatching { Tema.valueOf(it) }.getOrNull() } ?: padrao.tema,
             cor = p[kCor]?.let { runCatching { CorTema.valueOf(it) }.getOrNull() } ?: padrao.cor,
+            fonte = p[kFonte]?.let { runCatching { TamanhoFonte.valueOf(it) }.getOrNull() } ?: padrao.fonte,
             metaDiaria = p[kMeta] ?: padrao.metaDiaria,
             metaSemanal = p[kMetaSemanal] ?: padrao.metaSemanal,
             notificacoes = p[kNotif] ?: padrao.notificacoes,
@@ -72,6 +80,7 @@ class AjustesRepo(private val context: Context) {
         context.dataStore.edit { p ->
             p[kTema] = a.tema.name
             p[kCor] = a.cor.name
+            p[kFonte] = a.fonte.name
             p[kMeta] = a.metaDiaria
             p[kMetaSemanal] = a.metaSemanal
             p[kNotif] = a.notificacoes

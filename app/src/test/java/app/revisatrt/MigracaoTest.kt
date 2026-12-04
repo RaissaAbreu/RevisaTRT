@@ -78,7 +78,7 @@ class MigracaoTest {
 
             assertEquals(3, repo.dao.todasRevisoes().size)
             assertEquals(1, repo.dao.todasAnotacoes().size)
-            val resumo = repo.pontos.first().first { it.id == 1L }
+            val resumo = repo.dao.pontosResumo().first().first { it.id == 1L }
             assertEquals(2, resumo.totalRevisoes)
 
             val trab = repo.dao.disciplinasAgora().first { it.chave == "trabalho" }
