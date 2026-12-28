@@ -104,6 +104,7 @@ fun PontoTela(id: Long, nav: Nav) {
     val ponto by repo.dao.ponto(id).collectAsStateWithLifecycle(null)
     val revisoes by remember(id) { repo.dao.revisoesDo(id) }.collectAsStateWithLifecycle(emptyList())
     val notas by remember(id) { repo.dao.anotacoesDo(id) }.collectAsStateWithLifecycle(emptyList())
+    val grifos by remember(id) { repo.dao.grifosDo(id) }.collectAsStateWithLifecycle(emptyList())
     val disciplinas by repo.disciplinas.collectAsStateWithLifecycle()
     val p = ponto ?: return
     val disc = disciplinas.find { it.id == p.disciplinaId }
@@ -120,6 +121,8 @@ fun PontoTela(id: Long, nav: Nav) {
     val ultima = revisoes.firstOrNull()
     val atencao = ultima?.avaliacao == Avaliacao.DIFICIL
     val paragrafos = remember(p.textoLei) { paragrafosLei(p.textoLei) }
+    val grifosPos = remember(paragrafos, grifos) { posicionarGrifos(paragrafos, grifos) }
+    val barra = remember { BarraGrifo() }
 
     TelaBase(
         titulo = disc?.nome ?: "",
@@ -144,8 +147,6 @@ fun PontoTela(id: Long, nav: Nav) {
             IconButton(onClick = { apagarPonto = true }) { Icon(Icons.Filled.Delete, "Apagar ponto") }
         },
     ) { padding ->
-        // tudo selecionável: segurar o dedo, ajustar as alças e tocar em Copiar
-        SelectionContainer {
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
@@ -214,7 +215,7 @@ fun PontoTela(id: Long, nav: Nav) {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 14.dp, top = 10.dp, bottom = 4.dp, end = 4.dp)
                 ) {
-                    Text(n.texto, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(end = 10.dp))
+                    SelectionContainer { Text(n.texto, color = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(end = 10.dp)) }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             Analise.dataHora(n.criadaEm) + (n.editadaEm?.let { " · editada em ${Analise.dataHora(it)}" } ?: ""),
@@ -223,6 +224,23 @@ fun PontoTela(id: Long, nav: Nav) {
                         )
                         IconButton(onClick = { editandoNota = n }) { Icon(Icons.Filled.Edit, "Editar anotação", Modifier.size(20.dp)) }
                         IconButton(onClick = { notaApagar = n }) { Icon(Icons.Filled.Delete, "Apagar anotação", Modifier.size(20.dp)) }
+                    }
+                }
+            }
+            val todosGrifos = grifosPos.entries.sortedBy { it.key }.flatMap { it.value.sortedBy { g -> g.inicio } }
+            if (todosGrifos.isNotEmpty()) {
+                item { TituloSecao("Trechos grifados (${todosGrifos.size})") }
+                items(todosGrifos, key = { "g${it.id}" }) { g ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "“${g.trecho}”",
+                            style = MaterialTheme.typography.bodyMedium, color = Color(0xFF1C1B1F),
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                                .background(CoresGrifo.cor(g.cor)).padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                        IconButton(onClick = { escopo.launch { repo.apagarGrifos(listOf(g.id)) } }) {
+                            Icon(Icons.Filled.Close, "Remover grifo", Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -246,8 +264,14 @@ fun PontoTela(id: Long, nav: Nav) {
                     )
                 }
             }
+            if (p.textoLei.isNotBlank()) item {
+                Text(
+                    "Para grifar ou copiar: segure o dedo no texto, ajuste a seleção e escolha uma cor (ou Copiar).",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             items(paragrafos.size, key = { "t$it" }) { i ->
-                ParagrafoLei(paragrafos[i], modifier = Modifier.fillMaxWidth())
+                ParagrafoGrifavel(i, paragrafos[i], grifosPos[i].orEmpty(), barra, Modifier.fillMaxWidth())
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,7 +323,13 @@ fun PontoTela(id: Long, nav: Nav) {
                 }
             }
         }
-        }
+        MenuGrifo(
+            barra, grifosPos.values.flatten(),
+            aoGrifar = { sel, cor ->
+                escopo.launch { repo.grifar(p.id, sel.paragrafo, sel.inicio, sel.fim, sel.trecho, cor, grifosPos.values.flatten()) }
+            },
+            aoRemover = { lista -> escopo.launch { repo.apagarGrifos(lista.map { it.id }) } },
+        )
     }
 
     if (escolherAvaliacao) {
@@ -381,7 +411,7 @@ private fun Bloco(titulo: String, texto: String, fundo: Color, corTexto: Color =
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(fundo).padding(14.dp)) {
         Text(titulo, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = corTexto)
         Spacer(Modifier.height(6.dp))
-        Text(texto, style = MaterialTheme.typography.bodyMedium, color = corTexto)
+        SelectionContainer { Text(texto, style = MaterialTheme.typography.bodyMedium, color = corTexto) }
     }
 }
 

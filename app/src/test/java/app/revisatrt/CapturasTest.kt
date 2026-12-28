@@ -64,6 +64,18 @@ class CapturasTest {
             )
             repo.dao.inserirAnotacao(Anotacao(pontoId = pontos["trabalho-1"]!!.id, texto = "Fracionamento: 14 + 5 + 5. Regra de menor de 18 / maior de 50 foi REVOGADA.", criadaEm = agora - dia))
             repo.dao.inserirAnotacao(Anotacao(pontoId = pontos["trabalho-1"]!!.id, texto = "Abono: 1/3 das férias, requerer até 15 dias antes do fim do período aquisitivo.", criadaEm = agora))
+            // grifos em cores diferentes no ponto de férias (parágrafos: 0 = título, 1 = art. 129, 2 = art. 130)
+            val ferias = pontos["trabalho-1"]!!.id
+            val textoFerias = repo.dao.todosPontos().first { it.id == ferias }.textoLei
+            fun grifo(par: Int, trecho: String, cor: Int) = runBlocking {
+                val txt = app.revisatrt.ui.screens.paragrafosLei(textoFerias)[par]
+                val ini = txt.indexOf(trecho)
+                repo.grifar(ferias, par, ini, ini + trecho.length, trecho, cor, emptyList())
+            }
+            grifo(1, "gozo de um período de férias", 0)
+            grifo(2, "12 (doze) meses", 3)
+            grifo(3, "30 (trinta) dias corridos", 1)
+            grifo(4, "24 (vinte e quatro) dias corridos", 2)
             repo.favoritar(pontos["trabalho-42"]!!.id, true)
             repo.favoritar(pontos["trabalho-1"]!!.id, true)
 
@@ -96,6 +108,9 @@ class CapturasTest {
         regra.onNodeWithText("CLT, arts. 129 a 145", substring = true).performClick()
         esperar("O que a FCC cobra")
         foto("04-ponto")
+        rolarAte("Art. 130")
+        rolarAte("Trechos grifados")
+        foto("04f-trechos-grifados")
         rolarAte("Art. 130")
         foto("04b-ponto-texto-integral")
 

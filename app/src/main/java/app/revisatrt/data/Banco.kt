@@ -145,9 +145,47 @@ interface EstudoDao {
     @Query("UPDATE anotacao SET apagada = 1, atualizadoEm = :agora, pendente = 1 WHERE id = :id")
     suspend fun apagarAnotacao(id: Long, agora: Long = System.currentTimeMillis())
 
+    // ---- Grifos
+    @Query("SELECT * FROM grifo WHERE pontoId = :pontoId AND apagado = 0 ORDER BY paragrafo, inicio")
+    fun grifosDo(pontoId: Long): Flow<List<Grifo>>
+
+    @Query("SELECT * FROM grifo WHERE uuid = :uuid")
+    suspend fun grifoPorUuid(uuid: String): Grifo?
+
+    @Query("SELECT * FROM grifo WHERE pendente = 1")
+    suspend fun grifosPendentes(): List<Grifo>
+
+    @Query("UPDATE grifo SET pendente = 0 WHERE id = :id AND atualizadoEm = :versao")
+    suspend fun grifoEnviado(id: Long, versao: Long)
+
+    @Query("UPDATE grifo SET pendente = 1, atualizadoEm = atualizadoEm + 1 WHERE id = :id")
+    suspend fun reenviarGrifo(id: Long)
+
+    @Query("SELECT * FROM grifo")
+    suspend fun todosGrifos(): List<Grifo>
+
+    @Insert
+    suspend fun inserirGrifo(g: Grifo): Long
+
+    @Insert
+    suspend fun inserirGrifos(l: List<Grifo>)
+
+    @Update
+    suspend fun atualizarGrifo(g: Grifo)
+
+    @Query("UPDATE grifo SET apagado = 1, atualizadoEm = :agora, pendente = 1 WHERE id IN (:ids)")
+    suspend fun apagarGrifos(ids: List<Long>, agora: Long = System.currentTimeMillis())
+
+    @Query("UPDATE grifo SET pendente = 1, atualizadoEm = MAX(atualizadoEm, 1)")
+    suspend fun marcarGrifosPendentes()
+
+    @Query("DELETE FROM grifo")
+    suspend fun limparGrifos()
+
     /** Quantas alterações locais ainda não foram para a nuvem. */
     @Query(
         "SELECT (SELECT COUNT(*) FROM revisao WHERE pendente = 1) + (SELECT COUNT(*) FROM anotacao WHERE pendente = 1) " +
+            "+ (SELECT COUNT(*) FROM grifo WHERE pendente = 1) " +
             "+ (SELECT COUNT(*) FROM ponto WHERE pendente = 1)"
     )
     fun totalPendentes(): Flow<Int>
@@ -229,9 +267,24 @@ val MIGRACAO_2_3 = object : Migration(2, 3) {
     }
 }
 
+/** v5: grifos (trechos destacados no texto da lei). */
+val MIGRACAO_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS grifo (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, pontoId INTEGER NOT NULL, " +
+                "paragrafo INTEGER NOT NULL, inicio INTEGER NOT NULL, fim INTEGER NOT NULL, trecho TEXT NOT NULL, " +
+                "cor INTEGER NOT NULL, criadoEm INTEGER NOT NULL, uuid TEXT NOT NULL, apagado INTEGER NOT NULL, " +
+                "atualizadoEm INTEGER NOT NULL, pendente INTEGER NOT NULL, " +
+                "FOREIGN KEY(pontoId) REFERENCES ponto(id) ON UPDATE NO ACTION ON DELETE CASCADE)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS index_grifo_pontoId ON grifo (pontoId)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_grifo_uuid ON grifo (uuid)")
+    }
+}
+
 @Database(
-    entities = [Disciplina::class, Ponto::class, Revisao::class, Anotacao::class],
-    version = 4,
+    entities = [Disciplina::class, Ponto::class, Revisao::class, Anotacao::class, Grifo::class],
+    version = 5,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -245,7 +298,7 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun get(context: Context): AppDatabase = instancia ?: synchronized(this) {
             instancia ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "revisatrt.db")
-                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4)
+                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5)
                 .build().also { instancia = it }
         }
     }

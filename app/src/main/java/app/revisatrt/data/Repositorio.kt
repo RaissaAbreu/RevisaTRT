@@ -62,6 +62,7 @@ data class Backup(
     val pontos: List<Ponto>,
     val revisoes: List<Revisao>,
     val anotacoes: List<Anotacao>,
+    val grifos: List<Grifo> = emptyList(),
 )
 
 class Repositorio(private val context: Context) {
@@ -166,6 +167,18 @@ class Repositorio(private val context: Context) {
 
     suspend fun apagarAnotacao(id: Long) = dao.apagarAnotacao(id)
 
+    /** Grifa um trecho de um parágrafo; grifos que se sobrepõem a ele são substituídos. */
+    suspend fun grifar(pontoId: Long, paragrafo: Int, inicio: Int, fim: Int, trecho: String, cor: Int, existentes: List<Grifo>) {
+        if (fim <= inicio) return
+        db.withTransaction {
+            val sobrepostos = existentes.filter { it.paragrafo == paragrafo && it.inicio < fim && inicio < it.fim }
+            if (sobrepostos.isNotEmpty()) dao.apagarGrifos(sobrepostos.map { it.id })
+            dao.inserirGrifo(Grifo(pontoId = pontoId, paragrafo = paragrafo, inicio = inicio, fim = fim, trecho = trecho, cor = cor))
+        }
+    }
+
+    suspend fun apagarGrifos(ids: List<Long>) { if (ids.isNotEmpty()) dao.apagarGrifos(ids) }
+
     suspend fun salvarTextoLei(p: Ponto, texto: String) {
         if (texto != p.textoLei) dao.atualizarPonto(alterado(p.copy(textoLei = texto, textoEditado = true)))
     }
@@ -193,6 +206,7 @@ class Repositorio(private val context: Context) {
             pontos = dao.todosPontos(),
             revisoes = dao.todasRevisoes(),
             anotacoes = dao.todasAnotacoes(),
+            grifos = dao.todosGrifos(),
         )
         context.contentResolver.openOutputStream(uri, "wt")!!.use {
             it.write(json.encodeToString(b).toByteArray(Charsets.UTF_8))
@@ -204,6 +218,7 @@ class Repositorio(private val context: Context) {
         val texto = context.contentResolver.openInputStream(uri)!!.use { it.readBytes().toString(Charsets.UTF_8) }
         val b = json.decodeFromString<Backup>(texto)
         db.withTransaction {
+            dao.limparGrifos()
             dao.limparRevisoes()
             dao.limparAnotacoes()
             dao.limparPontos()
@@ -212,11 +227,13 @@ class Repositorio(private val context: Context) {
             dao.inserirPontos(b.pontos)
             dao.inserirRevisoes(b.revisoes)
             dao.inserirAnotacoes(b.anotacoes)
+            dao.inserirGrifos(b.grifos)
         }
         b.ajustes?.let { ajustesRepo.salvar(it) }
         // o que veio do backup também sobe para a nuvem
         dao.marcarRevisoesPendentes()
         dao.marcarAnotacoesPendentes()
+        dao.marcarGrifosPendentes()
         ajustesRepo.salvarVersaoSeed(b.versaoSeed)
         // Se o app tiver uma base mais nova que o backup, incorpora as novidades.
         sincronizarBase()

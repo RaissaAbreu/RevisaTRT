@@ -3,6 +3,7 @@ package app.revisatrt.sync
 import androidx.room.withTransaction
 import app.revisatrt.data.Anotacao
 import app.revisatrt.data.AppDatabase
+import app.revisatrt.data.Grifo
 import app.revisatrt.data.Ponto
 import app.revisatrt.data.Revisao
 
@@ -40,6 +41,7 @@ class Sincronizador(private val db: AppDatabase, private val nuvem: Nuvem) {
         const val PONTOS = "pontos"
         const val REVISOES = "revisoes"
         const val ANOTACOES = "anotacoes"
+        const val GRIFOS = "grifos"
     }
 
     /** Primeira sincronização: baixa tudo (pontos antes, por causa das referências) e envia o que está pendente. */
@@ -47,6 +49,7 @@ class Sincronizador(private val db: AppDatabase, private val nuvem: Nuvem) {
         aplicarPontos(nuvem.buscar(PONTOS))
         aplicarRevisoes(nuvem.buscar(REVISOES))
         aplicarAnotacoes(nuvem.buscar(ANOTACOES))
+        aplicarGrifos(nuvem.buscar(GRIFOS))
         enviarPendentes()
     }
 
@@ -82,6 +85,7 @@ class Sincronizador(private val db: AppDatabase, private val nuvem: Nuvem) {
                 "p" -> dao.pontoEnviado(id, versao)
                 "r" -> dao.revisaoEnviada(id, versao)
                 "a" -> dao.anotacaoEnviada(id, versao)
+                "g" -> dao.grifoEnviado(id, versao)
             }
             ultimoErro = null
         }
@@ -108,6 +112,14 @@ class Sincronizador(private val db: AppDatabase, private val nuvem: Nuvem) {
             enviar(ANOTACOES, "a", a.id, a.atualizadoEm, a.uuid, mapOf(
                 "ponto" to chave, "texto" to a.texto, "criadaEm" to a.criadaEm, "editadaEm" to a.editadaEm,
                 "apagada" to a.apagada, "atualizadoEm" to a.atualizadoEm,
+            ))
+        }
+        for (g in dao.grifosPendentes()) {
+            val chave = chaves[g.pontoId] ?: continue
+            enviar(GRIFOS, "g", g.id, g.atualizadoEm, g.uuid, mapOf(
+                "ponto" to chave, "paragrafo" to g.paragrafo.toLong(), "inicio" to g.inicio.toLong(),
+                "fim" to g.fim.toLong(), "trecho" to g.trecho, "cor" to g.cor.toLong(), "criadoEm" to g.criadoEm,
+                "apagado" to g.apagado, "atualizadoEm" to g.atualizadoEm,
             ))
         }
         processarConfirmacoes()
@@ -191,8 +203,25 @@ class Sincronizador(private val db: AppDatabase, private val nuvem: Nuvem) {
             if (local == null) dao.inserirAnotacao(a) else dao.atualizarAnotacao(a)
         }
     }
+
+    suspend fun aplicarGrifos(docs: List<Pair<String, Map<String, Any?>>>) = db.withTransaction {
+        for ((uuid, d) in docs) {
+            val versao = d.long("atualizadoEm")
+            val local = dao.grifoPorUuid(uuid)
+            if (local != null && local.atualizadoEm > versao) { dao.reenviarGrifo(local.id); continue }
+            if (local != null && local.atualizadoEm >= versao) continue
+            val ponto = dao.pontoPorChave(d.str("ponto") ?: continue) ?: continue
+            val g = Grifo(
+                id = local?.id ?: 0, pontoId = ponto.id, paragrafo = d.int("paragrafo"), inicio = d.int("inicio"),
+                fim = d.int("fim"), trecho = d.str("trecho") ?: "", cor = d.int("cor"), criadoEm = d.long("criadoEm"),
+                uuid = uuid, apagado = d.bool("apagado"), atualizadoEm = versao, pendente = false,
+            )
+            if (local == null) dao.inserirGrifo(g) else dao.atualizarGrifo(g)
+        }
+    }
 }
 
+private fun Map<String, Any?>.int(k: String) = (this[k] as? Number)?.toInt() ?: 0
 private fun Map<String, Any?>.long(k: String) = (this[k] as? Number)?.toLong() ?: 0L
 private fun Map<String, Any?>.bool(k: String) = this[k] as? Boolean ?: false
 private fun Map<String, Any?>.str(k: String) = this[k] as? String

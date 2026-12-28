@@ -126,6 +126,35 @@ data class Anotacao(
     @ColumnInfo(defaultValue = "1") val pendente: Boolean = true,
 )
 
+/**
+ * Trecho grifado no texto da lei. A posição é guardada por parágrafo (índice) e caracteres;
+ * o próprio trecho também é guardado, para reencontrá-lo se o texto da lei for atualizado.
+ */
+@Serializable
+@Entity(
+    tableName = "grifo",
+    indices = [Index("pontoId"), Index(value = ["uuid"], unique = true)],
+    foreignKeys = [ForeignKey(
+        entity = Ponto::class, parentColumns = ["id"], childColumns = ["pontoId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+)
+data class Grifo(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val pontoId: Long,
+    val paragrafo: Int,
+    val inicio: Int,
+    val fim: Int,
+    val trecho: String,
+    /** Índice da cor em [CoresGrifo]. */
+    val cor: Int,
+    val criadoEm: Long = System.currentTimeMillis(),
+    val uuid: String = novoUuid(),
+    val apagado: Boolean = false,
+    val atualizadoEm: Long = System.currentTimeMillis(),
+    val pendente: Boolean = true,
+)
+
 /** Ponto com dados agregados de revisão. */
 data class PontoResumo(
     @Embedded val ponto: Ponto,

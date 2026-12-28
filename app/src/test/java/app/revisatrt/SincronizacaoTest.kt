@@ -160,6 +160,19 @@ class SincronizacaoTest {
         assertEquals("celular, 8h", dT.anotacaoPorUuid(nT.uuid)!!.texto)
         assertEquals("celular, 8h", nuvem.dados[Sincronizador.ANOTACOES]!![nT.uuid]!!["texto"])
 
+        // 7) Grifo feito no tablet aparece no celular; removido no celular, some do tablet
+        val pararCG = nuvem.ouvir(Sincronizador.GRIFOS, aoMudar = { runBlocking { sC.aplicarGrifos(it) } })
+        val pararTG = nuvem.ouvir(Sincronizador.GRIFOS, aoMudar = { runBlocking { sT.aplicarGrifos(it) } })
+        dT.inserirGrifo(app.revisatrt.data.Grifo(pontoId = p1.id, paragrafo = 1, inicio = 0, fim = 8, trecho = "Art. 129", cor = 2))
+        sT.enviarPendentes()
+        val noCelular = dC.grifosDo(celular.ponto("trabalho-1").id).first()
+        assertEquals("Art. 129", noCelular.single().trecho)
+        assertEquals(2, noCelular.single().cor)
+        dC.apagarGrifos(listOf(noCelular.single().id))
+        sC.enviarPendentes()
+        assertTrue(dT.grifosDo(p1.id).first().isEmpty())
+        listOf(pararCG, pararTG).forEach { it() }
+
         listOf(pararTR, pararC, pararCA).forEach { it() }
     }
 }

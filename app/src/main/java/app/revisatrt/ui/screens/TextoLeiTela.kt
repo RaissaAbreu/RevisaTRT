@@ -34,6 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import app.revisatrt.data.Grifo
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TextButton
@@ -73,17 +76,26 @@ private fun tipo(p: String) = when {
     else -> TipoParagrafo.TEXTO
 }
 
-private fun semMarcador(p: String) = p.removePrefix("### ").removePrefix("## ")
+internal fun semMarcador(p: String) = p.removePrefix("### ").removePrefix("## ")
 
-/** Destaca as ocorrências de [termo] (já dobrado) em [texto]. */
-private fun destacar(texto: String, termo: String, fundo: Color, inicioNegrito: Int = 0): AnnotatedString = buildAnnotatedString {
+/** Monta o texto com negrito no rótulo, destaque da busca e grifos. */
+internal fun anotar(
+    texto: String, termo: String, fundoBusca: Color, inicioNegrito: Int = 0,
+    grifos: List<Grifo> = emptyList(),
+): AnnotatedString = buildAnnotatedString {
     append(texto)
     if (inicioNegrito > 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), 0, inicioNegrito)
+    for (g in grifos) {
+        val i = g.inicio.coerceIn(0, texto.length)
+        val f = g.fim.coerceIn(i, texto.length)
+        // texto escuro sobre a cor do grifo, legível também no tema escuro
+        addStyle(SpanStyle(background = CoresGrifo.cor(g.cor), color = Color(0xFF1C1B1F)), i, f)
+    }
     if (termo.isNotEmpty()) {
         val d = dobrar(texto)
         var i = d.indexOf(termo)
         while (i >= 0) {
-            addStyle(SpanStyle(background = fundo), i, i + termo.length)
+            addStyle(SpanStyle(background = fundoBusca), i, i + termo.length)
             i = d.indexOf(termo, i + termo.length)
         }
     }
@@ -92,31 +104,30 @@ private fun destacar(texto: String, termo: String, fundo: Color, inicioNegrito: 
 /** Tamanho do rótulo de dispositivo no início do parágrafo ("Art. 5º", "§ 1º", "I –"), para deixar em negrito. */
 private val rotulo = Regex("^(Art\\.\\s*[\\d.]*\\d(?:-[A-Z])?[º°]?\\.?|§\\s*\\d+º?|Parágrafo único\\.?|[IVXLC]+\\s*[–-])")
 
+/** Como cada tipo de parágrafo aparece: texto exibido, estilo, recuo e rótulo em negrito. */
+internal data class Aparencia(val texto: String, val estilo: TextStyle, val topo: Dp, val negrito: Int)
+
 @Composable
-fun ParagrafoLei(p: String, termo: String = "", modifier: Modifier = Modifier) {
-    val destaque = MaterialTheme.colorScheme.tertiaryContainer
-    when (tipo(p)) {
-        TipoParagrafo.NORMA -> Text(
-            destacar(semMarcador(p), termo, destaque), style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = modifier.padding(top = 8.dp),
-        )
-        TipoParagrafo.ARTIGO -> Text(
-            destacar(semMarcador(p), termo, destaque), style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold, modifier = modifier.padding(top = 4.dp),
-        )
-        TipoParagrafo.OBSERVACAO -> Text(
-            destacar(p, termo, destaque), style = MaterialTheme.typography.bodySmall, fontStyle = FontStyle.Italic,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier,
-        )
-        TipoParagrafo.ESTRUTURA -> Text(
-            destacar(p, termo, destaque), style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.secondary, modifier = modifier.padding(top = 4.dp),
-        )
-        TipoParagrafo.TEXTO -> Text(
-            destacar(p, termo, destaque, rotulo.find(p)?.value?.length ?: 0),
-            style = MaterialTheme.typography.bodyMedium, modifier = modifier,
-        )
+internal fun aparencia(p: String): Aparencia {
+    val t = MaterialTheme.typography
+    val c = MaterialTheme.colorScheme
+    return when (tipo(p)) {
+        TipoParagrafo.NORMA -> Aparencia(semMarcador(p), t.titleMedium.copy(fontWeight = FontWeight.Bold, color = c.primary), 8.dp, 0)
+        TipoParagrafo.ARTIGO -> Aparencia(semMarcador(p), t.titleSmall.copy(fontWeight = FontWeight.Bold, color = c.onSurface), 4.dp, 0)
+        TipoParagrafo.OBSERVACAO -> Aparencia(p, t.bodySmall.copy(fontStyle = FontStyle.Italic, color = c.onSurfaceVariant), 0.dp, 0)
+        TipoParagrafo.ESTRUTURA -> Aparencia(p, t.labelLarge.copy(color = c.secondary), 4.dp, 0)
+        TipoParagrafo.TEXTO -> Aparencia(p, t.bodyMedium.copy(color = c.onSurface), 0.dp, rotulo.find(p)?.value?.length ?: 0)
     }
+}
+
+/** Parágrafo só para leitura (leitor, prévia). [grifos] já posicionados neste parágrafo. */
+@Composable
+fun ParagrafoLei(p: String, termo: String = "", modifier: Modifier = Modifier, grifos: List<Grifo> = emptyList()) {
+    val a = aparencia(p)
+    Text(
+        anotar(a.texto, termo, MaterialTheme.colorScheme.tertiaryContainer, a.negrito, grifos),
+        style = a.estilo, modifier = modifier.padding(top = a.topo),
+    )
 }
 
 @Composable
@@ -125,6 +136,8 @@ fun TextoLeiTela(id: Long, nav: Nav) {
     val ponto by repo.dao.ponto(id).collectAsStateWithLifecycle(null)
     val p = ponto ?: return
     val paragrafos = remember(p.textoLei) { paragrafosLei(p.textoLei) }
+    val grifos by remember(id) { repo.dao.grifosDo(id) }.collectAsStateWithLifecycle(emptyList())
+    val grifosPos = remember(paragrafos, grifos) { posicionarGrifos(paragrafos, grifos) }
     val dobrados = remember(paragrafos) { paragrafos.map { dobrar(semMarcador(it)) } }
     var busca by rememberSaveable { mutableStateOf("") }
     val termo = dobrar(busca.trim())
@@ -180,7 +193,7 @@ fun TextoLeiTela(id: Long, nav: Nav) {
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    itemsIndexed(paragrafos) { _, par -> ParagrafoLei(par, if (termo.length >= 2) termo else "") }
+                    itemsIndexed(paragrafos) { i, par -> ParagrafoLei(par, if (termo.length >= 2) termo else "", grifos = grifosPos[i].orEmpty()) }
                 }
             }
         }

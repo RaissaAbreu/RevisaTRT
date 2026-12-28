@@ -117,11 +117,16 @@ dependencies {
 
 // Robolectric: baixa o android-all pelo Gradle (com cache) e roda offline.
 val robolectricRuntime: Configuration by configurations.creating
+// configuração separada: o Gradle manteria só uma versão do mesmo pacote
+val robolectricRuntime27: Configuration by configurations.creating
 dependencies {
     robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7")
+    // Android 8.1: sem a lupa de seleção, para testar o toque longo de verdade (GrifosTest)
+    robolectricRuntime27("org.robolectric:android-all-instrumented:8.1.0-robolectric-4611349-i7")
 }
 val prepararRobolectric by tasks.registering(Copy::class) {
     from(robolectricRuntime)
+    from(robolectricRuntime27)
     into(layout.buildDirectory.dir("robolectric-jars"))
 }
 tasks.withType<Test>().configureEach {

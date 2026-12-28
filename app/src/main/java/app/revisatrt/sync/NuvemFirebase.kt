@@ -144,6 +144,7 @@ class ServicoSync(private val context: Context, private val db: AppDatabase) {
                 nuvem.ouvir(Sincronizador.PONTOS, { docs -> escopo.launch { trava.withLock { s.aplicarPontos(docs) }; marcar() } }, ::falhou),
                 nuvem.ouvir(Sincronizador.REVISOES, { docs -> escopo.launch { trava.withLock { s.aplicarRevisoes(docs) }; marcar() } }, ::falhou),
                 nuvem.ouvir(Sincronizador.ANOTACOES, { docs -> escopo.launch { trava.withLock { s.aplicarAnotacoes(docs) }; marcar() } }, ::falhou),
+                nuvem.ouvir(Sincronizador.GRIFOS, { docs -> escopo.launch { trava.withLock { s.aplicarGrifos(docs) }; marcar() } }, ::falhou),
             )
             // envia sozinho o que for alterado neste aparelho
             envioAutomatico = escopo.launch {
@@ -181,6 +182,7 @@ class ServicoSync(private val context: Context, private val db: AppDatabase) {
         dao.marcarRevisoesPendentes()
         dao.marcarAnotacoesPendentes()
         dao.marcarPontosPendentes()
+        dao.marcarGrifosPendentes()
         sincronizarAgora()
     }
 

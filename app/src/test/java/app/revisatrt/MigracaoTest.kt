@@ -9,6 +9,7 @@ import app.revisatrt.data.AppDatabase
 import app.revisatrt.data.MIGRACAO_1_2
 import app.revisatrt.data.MIGRACAO_2_3
 import app.revisatrt.data.MIGRACAO_3_4
+import app.revisatrt.data.MIGRACAO_4_5
 import app.revisatrt.data.Repositorio
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -49,7 +50,7 @@ class MigracaoTest {
             execSQL("INSERT INTO anotacao (pontoId, texto, criadaEm) VALUES (1, 'minha anotação', 1000)")
             close()
         }
-        helper.runMigrationsAndValidate(nome, 4, true, MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4).close()
+        helper.runMigrationsAndValidate(nome, 5, true, MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5).close()
 
         val ctx = ApplicationProvider.getApplicationContext<Application>()
         runBlocking {
