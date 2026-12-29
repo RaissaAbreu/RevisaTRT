@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import app.revisatrt.data.Grifo
@@ -94,8 +95,37 @@ fun posicionarGrifos(paragrafos: List<String>, grifos: List<Grifo>): Map<Int, Li
     return resultado
 }
 
-/** Trecho selecionado agora, num parágrafo grifável. */
-class Selecao(val paragrafo: Int, val inicio: Int, val fim: Int, val trecho: String, val limpar: () -> Unit)
+/** Parte da seleção que cai dentro de um parágrafo (posições relativas ao parágrafo). */
+data class Segmento(val paragrafo: Int, val inicio: Int, val fim: Int, val trecho: String)
+
+/** Seleção atual: pode atravessar vários parágrafos do mesmo bloco (caput + incisos). */
+class Selecao(val bloco: Int, val segmentos: List<Segmento>, val texto: String, val limpar: () -> Unit)
+
+/** Parágrafos exibidos juntos, como um só texto selecionável: um artigo com caput, incisos e parágrafos. */
+data class Bloco(val indices: List<Int>)
+
+private val inicioDeArtigo = Regex("^(Art\\.|Artigo\\b)")
+
+/**
+ * Agrupa os parágrafos: cada artigo ("Art. 5º ...") começa um bloco que segue com incisos, alíneas e §§
+ * até o próximo artigo ou título. Títulos, observações e linhas de estrutura ficam sozinhos.
+ */
+fun agruparBlocos(paragrafos: List<String>): List<Bloco> {
+    val blocos = mutableListOf<MutableList<Int>>()
+    var aberto = false
+    paragrafos.forEachIndexed { i, p ->
+        if (!ehTextoComum(p)) {
+            blocos += mutableListOf(i); aberto = false
+        } else if (!aberto || inicioDeArtigo.containsMatchIn(p)) {
+            blocos += mutableListOf(i); aberto = true
+        } else {
+            blocos.last() += i
+        }
+    }
+    return blocos.map { Bloco(it) }
+}
+
+private const val SEPARADOR = "\n\n"
 
 /**
  * Guarda a seleção atual no texto da lei. Também substitui o menu flutuante do Android
@@ -122,28 +152,53 @@ class BarraGrifo : TextToolbar {
     }
 }
 
-/** Parágrafo do texto da lei que aceita seleção para grifar (e copiar). */
+/**
+ * Bloco do texto da lei (um artigo inteiro) que aceita seleção para grifar e copiar,
+ * inclusive atravessando caput, incisos e parágrafos.
+ */
 @Composable
-fun ParagrafoGrifavel(indice: Int, p: String, grifos: List<Grifo>, barra: BarraGrifo, modifier: Modifier = Modifier) {
-    val a = aparencia(p)
-    val anotado = anotar(a.texto, "", Color.Transparent, a.negrito, grifos)
-    var selecao by remember(a.texto) { mutableStateOf(TextRange.Zero) }
+fun BlocoGrifavel(
+    indice: Int, bloco: Bloco, paragrafos: List<String>, grifosPos: Map<Int, List<Grifo>>, barra: BarraGrifo,
+    modifier: Modifier = Modifier,
+) {
+    val partes = bloco.indices.map { aparencia(paragrafos[it]) }
+    val inicios = remember(partes.map { it.texto }) {
+        var pos = 0
+        partes.map { p -> pos.also { pos += p.texto.length + SEPARADOR.length } }
+    }
+    val textoTodo = partes.joinToString(SEPARADOR) { it.texto }
+    val anotado = buildAnnotatedString {
+        partes.forEachIndexed { k, p ->
+            append(anotar(p.texto, "", Color.Transparent, p.negrito, grifosPos[bloco.indices[k]].orEmpty()))
+            if (k < partes.lastIndex) append(SEPARADOR) // linha em branco entre caput, incisos e §§
+        }
+    }
+    var selecao by remember(textoTodo) { mutableStateOf(TextRange.Zero) }
+
+    fun segmentos(sel: TextRange): List<Segmento> = partes.indices.mapNotNull { k ->
+        val ini = inicios[k]
+        val fim = ini + partes[k].texto.length
+        val a = maxOf(sel.min, ini)
+        val b = minOf(sel.max, fim)
+        if (a < b) Segmento(bloco.indices[k], a - ini, b - ini, partes[k].texto.substring(a - ini, b - ini)) else null
+    }
+
     CompositionLocalProvider(LocalTextToolbar provides barra) {
         BasicTextField(
             value = TextFieldValue(anotado, selecao),
             onValueChange = { v ->
                 selecao = v.selection
-                if (v.selection.collapsed) {
-                    if (barra.selecao?.paragrafo == indice) barra.selecao = null
+                val segs = if (v.selection.collapsed) emptyList() else segmentos(v.selection)
+                if (segs.isEmpty()) {
+                    if (barra.selecao?.bloco == indice) barra.selecao = null
                 } else {
-                    barra.selecao = Selecao(
-                        indice, v.selection.min, v.selection.max, a.texto.substring(v.selection.min, v.selection.max),
-                    ) { selecao = TextRange(selecao.max) }
+                    val copiado = textoTodo.substring(v.selection.min, v.selection.max).replace(SEPARADOR, "\n").trim()
+                    barra.selecao = Selecao(indice, segs, copiado) { selecao = TextRange(selecao.max) }
                 }
             },
             readOnly = true,
-            textStyle = a.estilo,
-            modifier = modifier.padding(top = a.topo),
+            textStyle = partes.first().estilo,
+            modifier = modifier.padding(top = partes.first().topo),
         )
     }
 }
@@ -155,7 +210,9 @@ fun BarraAcoesGrifo(
     aoCopiar: (String) -> Unit, aoGrifar: (Selecao, Int) -> Unit, aoRemover: (List<Grifo>) -> Unit,
 ) {
     val sel = barra.selecao ?: return
-    val sobrepostos = grifos.filter { it.paragrafo == sel.paragrafo && it.inicio < sel.fim && sel.inicio < it.fim }
+    val sobrepostos = grifos.filter { g ->
+        sel.segmentos.any { sg -> g.paragrafo == sg.paragrafo && g.inicio < sg.fim && sg.inicio < g.fim }
+    }
     Surface(
         modifier.padding(12.dp),
         shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp, tonalElevation = 4.dp,
@@ -163,10 +220,10 @@ fun BarraAcoesGrifo(
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "“${sel.trecho}”", style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                    "“${sel.texto}”", style = MaterialTheme.typography.bodySmall, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp),
                 )
-                TextButton(onClick = { aoCopiar(sel.trecho); barra.fechar() }) { Text("Copiar") }
+                TextButton(onClick = { aoCopiar(sel.texto); barra.fechar() }) { Text("Copiar") }
                 if (sobrepostos.isNotEmpty()) {
                     TextButton(onClick = { aoRemover(sobrepostos); barra.fechar() }) { Text("Remover") }
                 }

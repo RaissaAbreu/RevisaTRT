@@ -123,6 +123,7 @@ fun PontoTela(id: Long, nav: Nav) {
     val atencao = ultima?.avaliacao == Avaliacao.DIFICIL
     val paragrafos = remember(p.textoLei) { paragrafosLei(p.textoLei) }
     val grifosPos = remember(paragrafos, grifos) { posicionarGrifos(paragrafos, grifos) }
+    val blocos = remember(paragrafos) { agruparBlocos(paragrafos) }
     val barra = remember { BarraGrifo() }
 
     TelaBase(
@@ -267,12 +268,13 @@ fun PontoTela(id: Long, nav: Nav) {
             }
             if (p.textoLei.isNotBlank()) item {
                 Text(
-                    "Para grifar ou copiar: segure o dedo no texto e ajuste a seleção; as cores e o Copiar aparecem na barra embaixo.",
+                    "Para grifar ou copiar: segure o dedo no texto e arraste as alças (dá para pegar o artigo com os incisos); as cores e o Copiar aparecem na barra embaixo.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            items(paragrafos.size, key = { "t$it" }) { i ->
-                ParagrafoGrifavel(i, paragrafos[i], grifosPos[i].orEmpty(), barra, Modifier.fillMaxWidth())
+            // cada artigo (caput + incisos + §§) é um bloco: dá para selecionar tudo junto
+            items(blocos.size, key = { "b$it" }) { i ->
+                BlocoGrifavel(i, blocos[i], paragrafos, grifosPos, barra, Modifier.fillMaxWidth())
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -333,7 +335,11 @@ fun PontoTela(id: Long, nav: Nav) {
                     escopo.launch { snackbar.showSnackbar("Trecho copiado") }
                 },
                 aoGrifar = { sel, cor ->
-                    escopo.launch { repo.grifar(p.id, sel.paragrafo, sel.inicio, sel.fim, sel.trecho, cor, grifosPos.values.flatten()) }
+                    escopo.launch {
+                        // seleção que atravessa parágrafos vira um grifo em cada parágrafo
+                        val existentes = grifosPos.values.flatten()
+                        for (sg in sel.segmentos) repo.grifar(p.id, sg.paragrafo, sg.inicio, sg.fim, sg.trecho, cor, existentes)
+                    }
                 },
                 aoRemover = { lista -> escopo.launch { repo.apagarGrifos(lista.map { it.id }) } },
             )

@@ -76,6 +76,9 @@ private fun tipo(p: String) = when {
     else -> TipoParagrafo.TEXTO
 }
 
+/** Parágrafo comum de texto (caput, inciso, alínea, §), que pode ser agrupado num bloco. */
+internal fun ehTextoComum(p: String) = tipo(p) == TipoParagrafo.TEXTO
+
 internal fun semMarcador(p: String) = p.removePrefix("### ").removePrefix("## ")
 
 /** Monta o texto com negrito no rótulo, destaque da busca e grifos. */
