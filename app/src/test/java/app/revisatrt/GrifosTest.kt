@@ -14,7 +14,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.geometry.Offset
 import app.revisatrt.data.Grifo
 import app.revisatrt.ui.screens.BarraGrifo
-import app.revisatrt.ui.screens.MenuGrifo
+import app.revisatrt.ui.screens.BarraAcoesGrifo
 import app.revisatrt.ui.screens.ParagrafoGrifavel
 import app.revisatrt.ui.screens.Selecao
 import app.revisatrt.ui.screens.posicionarGrifos
@@ -46,7 +46,7 @@ class GrifosTest {
         regra.setContent {
             Column {
                 ParagrafoGrifavel(0, art, emptyList(), barra)
-                MenuGrifo(barra, emptyList(), aoGrifar = { s, cor -> grifado = s to cor }, aoRemover = {})
+                BarraAcoesGrifo(barra, emptyList(), aoCopiar = {}, aoGrifar = { s, cor -> grifado = s to cor }, aoRemover = {})
             }
         }
         // toque longo sobre "empregado": o Android seleciona a palavra e abre o menu de texto (o nosso)
@@ -55,9 +55,13 @@ class GrifosTest {
         regra.waitForIdle()
         val sel = barra.selecao
         assertNotNull("o toque longo deveria selecionar um trecho", sel)
-        assertTrue("o menu de grifo deveria abrir", barra.area != null)
-        captureScreenRoboImage("../docs/capturas/14-menu-grifo.png")
+        regra.onNodeWithContentDescription("Grifar em Verde").assertExists()
+        // a barra continua na tela (no aparelho, o menu flutuante antigo piscava e sumia)
+        regra.mainClock.advanceTimeBy(1_500)
+        regra.waitForIdle()
+        regra.onNodeWithContentDescription("Grifar em Verde").assertExists()
         regra.onNodeWithText("Copiar").assertExists()
+        captureScreenRoboImage("../docs/capturas/14-menu-grifo.png")
         regra.onNodeWithContentDescription("Grifar em Verde").performClick()
         regra.waitForIdle()
 
@@ -67,7 +71,8 @@ class GrifosTest {
         assertEquals(art.substring(s.inicio, s.fim), s.trecho)
         assertTrue("trecho inesperado: ${s.trecho}", s.trecho.isNotBlank() && s.trecho in art)
         assertEquals(1, cor) // Verde
-        assertTrue(barra.area == null) // menu fechado
+        assertTrue(barra.selecao == null) // barra fechada
+        regra.onNodeWithContentDescription("Grifar em Verde").assertDoesNotExist()
     }
 
     @Test

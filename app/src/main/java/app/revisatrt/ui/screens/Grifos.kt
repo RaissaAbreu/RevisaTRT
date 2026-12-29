@@ -1,6 +1,14 @@
 package app.revisatrt.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,14 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import app.revisatrt.data.Grifo
 
 /** Cores disponíveis para grifar (tons de marca-texto). */
@@ -82,13 +83,10 @@ fun posicionarGrifos(paragrafos: List<String>, grifos: List<Grifo>): Map<Int, Li
 class Selecao(val paragrafo: Int, val inicio: Int, val fim: Int, val trecho: String, val limpar: () -> Unit)
 
 /**
- * Menu que aparece ao selecionar texto da lei: Copiar + cores + Remover grifo.
- * Substitui o menu padrão do Android só dentro dos parágrafos grifáveis.
+ * Guarda a seleção atual no texto da lei. Também substitui o menu flutuante do Android
+ * (que piscava ao abrir junto com a seleção) por nada: as ações ficam na barra fixa [BarraAcoesGrifo].
  */
 class BarraGrifo : TextToolbar {
-    var area by mutableStateOf<Rect?>(null)
-        private set
-    private var copiar: (() -> Unit)? = null
     var selecao by mutableStateOf<Selecao?>(null)
 
     override fun showMenu(
@@ -97,23 +95,15 @@ class BarraGrifo : TextToolbar {
         onPasteRequested: (() -> Unit)?,
         onCutRequested: (() -> Unit)?,
         onSelectAllRequested: (() -> Unit)?,
-    ) {
-        // sem trecho selecionado (ex.: logo depois de grifar) não há o que mostrar
-        if (selecao == null) { area = null; return }
-        area = rect
-        copiar = onCopyRequested
-    }
+    ) = Unit
 
-    override fun hide() { area = null }
+    override fun hide() = Unit
 
-    override val status: TextToolbarStatus get() = if (area != null) TextToolbarStatus.Shown else TextToolbarStatus.Hidden
-
-    fun copiarSelecao() { copiar?.invoke(); fechar() }
+    override val status: TextToolbarStatus get() = TextToolbarStatus.Hidden
 
     fun fechar() {
         selecao?.limpar?.invoke()
         selecao = null
-        area = null
     }
 }
 
@@ -143,41 +133,42 @@ fun ParagrafoGrifavel(indice: Int, p: String, grifos: List<Grifo>, barra: BarraG
     }
 }
 
-/** Desenha o menu de grifo acima da seleção. */
+/** Barra fixa no rodapé enquanto há texto selecionado: Copiar, cores, Remover e fechar. */
 @Composable
-fun MenuGrifo(barra: BarraGrifo, grifos: List<Grifo>, aoGrifar: (Selecao, Int) -> Unit, aoRemover: (List<Grifo>) -> Unit) {
-    val area = barra.area ?: return
-    val sel = barra.selecao
-    val sobrepostos = if (sel == null) emptyList() else
-        grifos.filter { it.paragrafo == sel.paragrafo && it.inicio < sel.fim && sel.inicio < it.fim }
-    val posicao = object : PopupPositionProvider {
-        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
-            val x = (area.center.x - popupContentSize.width / 2).toInt().coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
-            val acima = area.top.toInt() - popupContentSize.height - 24
-            val y = if (acima > 0) acima else (area.bottom.toInt() + 24).coerceAtMost(windowSize.height - popupContentSize.height)
-            return IntOffset(x, y)
-        }
-    }
-    Popup(popupPositionProvider = posicao, onDismissRequest = { barra.hide() }, properties = PopupProperties(focusable = false)) {
-        Surface(shape = RoundedCornerShape(24.dp), shadowElevation = 6.dp, tonalElevation = 3.dp) {
+fun BarraAcoesGrifo(
+    barra: BarraGrifo, grifos: List<Grifo>, modifier: Modifier = Modifier,
+    aoCopiar: (String) -> Unit, aoGrifar: (Selecao, Int) -> Unit, aoRemover: (List<Grifo>) -> Unit,
+) {
+    val sel = barra.selecao ?: return
+    val sobrepostos = grifos.filter { it.paragrafo == sel.paragrafo && it.inicio < sel.fim && sel.inicio < it.fim }
+    Surface(
+        modifier.padding(12.dp),
+        shape = RoundedCornerShape(24.dp), shadowElevation = 8.dp, tonalElevation = 4.dp,
+    ) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "“${sel.trecho}”", style = MaterialTheme.typography.bodySmall, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp),
+                )
+                IconButton(onClick = { barra.fechar() }) { Icon(Icons.Filled.Close, "Fechar") }
+            }
             Row(
-                Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                Modifier.horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TextButton(onClick = { barra.copiarSelecao() }) { Text("Copiar") }
-                if (sel != null) {
-                    CoresGrifo.lista.forEachIndexed { i, (nome, cor) ->
-                        Box(
-                            Modifier.size(28.dp).clip(CircleShape).background(cor)
-                                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                                .semantics { contentDescription = "Grifar em $nome" }
-                                .clickable { aoGrifar(sel, i); barra.fechar() },
-                        )
-                    }
-                    if (sobrepostos.isNotEmpty()) {
-                        TextButton(onClick = { aoRemover(sobrepostos); barra.fechar() }) { Text("Remover") }
-                    }
+                TextButton(onClick = { aoCopiar(sel.trecho); barra.fechar() }) { Text("Copiar") }
+                CoresGrifo.lista.forEachIndexed { i, (nome, cor) ->
+                    Box(
+                        Modifier.size(36.dp).clip(CircleShape).background(cor)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                            .semantics { contentDescription = "Grifar em $nome" }
+                            .clickable { aoGrifar(sel, i); barra.fechar() },
+                    )
+                }
+                if (sobrepostos.isNotEmpty()) {
+                    TextButton(onClick = { aoRemover(sobrepostos); barra.fechar() }) { Text("Remover") }
                 }
             }
         }

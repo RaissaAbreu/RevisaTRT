@@ -6,6 +6,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -129,7 +130,7 @@ fun PontoTela(id: Long, nav: Nav) {
         voltar = nav::voltar,
         snackbar = snackbar,
         fab = {
-            ExtendedFloatingActionButton(
+            if (barra.selecao == null) ExtendedFloatingActionButton(
                 onClick = { escolherAvaliacao = true },
                 icon = { Icon(Icons.Filled.Check, null) },
                 text = { Text("Revisado") },
@@ -266,7 +267,7 @@ fun PontoTela(id: Long, nav: Nav) {
             }
             if (p.textoLei.isNotBlank()) item {
                 Text(
-                    "Para grifar ou copiar: segure o dedo no texto, ajuste a seleção e escolha uma cor (ou Copiar).",
+                    "Para grifar ou copiar: segure o dedo no texto e ajuste a seleção; as cores e o Copiar aparecem na barra embaixo.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -323,13 +324,20 @@ fun PontoTela(id: Long, nav: Nav) {
                 }
             }
         }
-        MenuGrifo(
-            barra, grifosPos.values.flatten(),
-            aoGrifar = { sel, cor ->
-                escopo.launch { repo.grifar(p.id, sel.paragrafo, sel.inicio, sel.fim, sel.trecho, cor, grifosPos.values.flatten()) }
-            },
-            aoRemover = { lista -> escopo.launch { repo.apagarGrifos(lista.map { it.id }) } },
-        )
+        // barra de grifo fixa no rodapé enquanto há texto selecionado
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.BottomCenter) {
+            BarraAcoesGrifo(
+                barra, grifosPos.values.flatten(), Modifier.fillMaxWidth(),
+                aoCopiar = { t ->
+                    area.setText(AnnotatedString(t))
+                    escopo.launch { snackbar.showSnackbar("Trecho copiado") }
+                },
+                aoGrifar = { sel, cor ->
+                    escopo.launch { repo.grifar(p.id, sel.paragrafo, sel.inicio, sel.fim, sel.trecho, cor, grifosPos.values.flatten()) }
+                },
+                aoRemover = { lista -> escopo.launch { repo.apagarGrifos(lista.map { it.id }) } },
+            )
+        }
     }
 
     if (escolherAvaliacao) {
