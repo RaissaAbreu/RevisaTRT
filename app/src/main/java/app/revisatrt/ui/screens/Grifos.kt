@@ -1,6 +1,14 @@
 package app.revisatrt.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -160,6 +168,7 @@ class BarraGrifo : TextToolbar {
 fun BlocoGrifavel(
     indice: Int, bloco: Bloco, paragrafos: List<String>, grifosPos: Map<Int, List<Grifo>>, barra: BarraGrifo,
     modifier: Modifier = Modifier,
+    aoTocarDuasVezesNoGrifo: (List<Grifo>) -> Unit = {},
 ) {
     val partes = bloco.indices.map { aparencia(paragrafos[it]) }
     val inicios = remember(partes.map { it.texto }) {
@@ -174,6 +183,44 @@ fun BlocoGrifavel(
         }
     }
     var selecao by remember(textoTodo) { mutableStateOf(TextRange.Zero) }
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // depois de apagar um grifo com dois toques, a seleção de palavra que o Android faz é descartada
+    var descartarSelecao by remember { mutableStateOf(false) }
+    val grifosAtuais by rememberUpdatedState(grifosPos)
+    val aoApagar by rememberUpdatedState(aoTocarDuasVezesNoGrifo)
+
+    /** Grifos sob a posição tocada (posição do texto do bloco). */
+    fun grifosEm(offset: Int): List<Grifo> {
+        val k = partes.indices.lastOrNull { inicios[it] <= offset } ?: return emptyList()
+        val local = offset - inicios[k]
+        if (local >= partes[k].texto.length) return emptyList()
+        return grifosAtuais[bloco.indices[k]].orEmpty().filter { local >= it.inicio && local < it.fim }
+    }
+
+    val doisToques = Modifier.pointerInput(Unit) {
+        var ultimoFim = 0L
+        var ultimaPos = Offset.Zero
+        awaitEachGesture {
+            // observa sem consumir: o campo de texto continua recebendo os toques
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+            if (up.uptimeMillis - down.uptimeMillis > viewConfiguration.longPressTimeoutMillis) { ultimoFim = 0; return@awaitEachGesture }
+            val perto = (up.position - ultimaPos).getDistance() < viewConfiguration.touchSlop * 3
+            if (ultimoFim != 0L && down.uptimeMillis - ultimoFim < viewConfiguration.doubleTapTimeoutMillis && perto) {
+                ultimoFim = 0
+                val l = layout ?: return@awaitEachGesture
+                val alvo = grifosEm(l.getOffsetForPosition(up.position))
+                if (alvo.isNotEmpty()) {
+                    descartarSelecao = true
+                    barra.fechar()
+                    aoApagar(alvo)
+                }
+            } else {
+                ultimoFim = up.uptimeMillis
+                ultimaPos = up.position
+            }
+        }
+    }
 
     fun segmentos(sel: TextRange): List<Segmento> = partes.indices.mapNotNull { k ->
         val ini = inicios[k]
@@ -187,6 +234,12 @@ fun BlocoGrifavel(
         BasicTextField(
             value = TextFieldValue(anotado, selecao),
             onValueChange = { v ->
+                if (descartarSelecao && !v.selection.collapsed) {
+                    descartarSelecao = false
+                    selecao = TextRange(v.selection.max)
+                    if (barra.selecao?.bloco == indice) barra.selecao = null
+                    return@BasicTextField
+                }
                 selecao = v.selection
                 val segs = if (v.selection.collapsed) emptyList() else segmentos(v.selection)
                 if (segs.isEmpty()) {
@@ -198,7 +251,8 @@ fun BlocoGrifavel(
             },
             readOnly = true,
             textStyle = partes.first().estilo,
-            modifier = modifier.padding(top = partes.first().topo),
+            onTextLayout = { layout = it },
+            modifier = modifier.padding(top = partes.first().topo).then(doisToques),
         )
     }
 }

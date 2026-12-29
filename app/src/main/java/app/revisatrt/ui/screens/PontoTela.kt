@@ -268,13 +268,24 @@ fun PontoTela(id: Long, nav: Nav) {
             }
             if (p.textoLei.isNotBlank()) item {
                 Text(
-                    "Para grifar ou copiar: segure o dedo no texto e arraste as alças (dá para pegar o artigo com os incisos); as cores e o Copiar aparecem na barra embaixo.",
+                    "Para grifar ou copiar: segure o dedo no texto e arraste as alças (dá para pegar o artigo com os incisos); as cores e o Copiar aparecem na barra embaixo. Para apagar um grifo, toque duas vezes nele.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             // cada artigo (caput + incisos + §§) é um bloco: dá para selecionar tudo junto
             items(blocos.size, key = { "b$it" }) { i ->
-                BlocoGrifavel(i, blocos[i], paragrafos, grifosPos, barra, Modifier.fillMaxWidth())
+                BlocoGrifavel(
+                    i, blocos[i], paragrafos, grifosPos, barra, Modifier.fillMaxWidth(),
+                    aoTocarDuasVezesNoGrifo = { apagados ->
+                        escopo.launch {
+                            repo.apagarGrifos(apagados.map { it.id })
+                            val r = snackbar.showSnackbar("Grifo removido", "Desfazer", duration = SnackbarDuration.Short)
+                            if (r == SnackbarResult.ActionPerformed) {
+                                for (g in apagados) repo.grifar(p.id, g.paragrafo, g.inicio, g.fim, g.trecho, g.cor, emptyList())
+                            }
+                        }
+                    },
+                )
             }
             item {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

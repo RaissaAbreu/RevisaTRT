@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -68,5 +69,14 @@ class GrifoNaTelaTest {
                 .contains(grifos.single().trecho))
         regra.waitUntil(5_000) { regra.onAllNodes(hasText("Trechos grifados (1)")).fetchSemanticsNodes().isNotEmpty() }
         captureScreenRoboImage("../docs/capturas/16-grifo-feito-na-tela.png")
+
+        // dois toques sobre o trecho grifado: o grifo some
+        regra.mainClock.advanceTimeBy(1_000)
+        regra.onNodeWithText("Art. 129 - Todo empregado", substring = true)
+            .performTouchInput { doubleClick(Offset(width * 0.55f, height * 0.25f)) }
+        regra.waitForIdle()
+        regra.waitUntil(5_000) { runBlocking { repo.dao.grifosDo(ponto.id).first() }.isEmpty() }
+        regra.waitUntil(5_000) { regra.onAllNodes(hasText("Grifo removido")).fetchSemanticsNodes().isNotEmpty() }
+        captureScreenRoboImage("../docs/capturas/18-grifo-apagado-com-dois-toques.png")
     }
 }

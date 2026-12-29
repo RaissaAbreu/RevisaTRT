@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.geometry.Offset
 import app.revisatrt.data.Grifo
 import app.revisatrt.ui.screens.BarraGrifo
@@ -128,6 +129,31 @@ class GrifosTest {
         val segs = grifado!!.segmentos
         assertTrue(segs.size >= 2)
         segs.forEach { assertEquals(pars[it.paragrafo].substring(it.inicio, it.fim), it.trecho) }
+    }
+
+    @Test
+    fun doisToquesNoGrifoApagam() {
+        val barra = BarraGrifo()
+        val g = Grifo(id = 7, pontoId = 1, paragrafo = 0, inicio = 0, fim = 25, trecho = art.substring(0, 25), cor = 0)
+        var apagados: List<Grifo>? = null
+        regra.setContent {
+            Column {
+                BlocoGrifavel(0, Bloco(listOf(0)), listOf(art), mapOf(0 to listOf(g)), barra,
+                    aoTocarDuasVezesNoGrifo = { apagados = it })
+            }
+        }
+        val campo = regra.onNode(hasText(art, substring = true))
+        // fora do grifo (fim do texto, 2ª linha): não apaga
+        campo.performTouchInput { doubleClick(Offset(width * 0.7f, height * 0.75f)) }
+        regra.waitForIdle()
+        assertEquals(null, apagados)
+        barra.fechar()
+        regra.mainClock.advanceTimeBy(1_000)
+        // sobre o grifo ("Art. 129 - Todo empregado", começo da 1ª linha): apaga
+        campo.performTouchInput { doubleClick(Offset(width * 0.12f, height * 0.25f)) }
+        regra.waitForIdle()
+        assertEquals(listOf(g), apagados)
+        assertEquals("depois de apagar, nada fica selecionado", null, barra.selecao)
     }
 
     @Test
