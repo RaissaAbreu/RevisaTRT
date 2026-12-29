@@ -56,13 +56,13 @@ class GrifoNaTelaTest {
         regra.mainClock.advanceTimeBy(1_500)
         regra.waitForIdle()
         captureScreenRoboImage("../docs/capturas/15-barra-grifo-na-tela.png")
-        regra.onNodeWithContentDescription("Grifar em Rosa").performClick()
+        regra.onNodeWithContentDescription("Grifar em Vermelho").performClick()
         regra.waitForIdle()
 
         val ponto = runBlocking { repo.dao.todosPontos().first { it.chave == "trabalho-1" } }
         val grifos = runBlocking { repo.dao.grifosDo(ponto.id).first() }
         assertEquals(1, grifos.size)
-        assertEquals(3, grifos.single().cor) // Rosa
+        assertEquals(3, grifos.single().cor) // Vermelho
         assertTrue("trecho deveria vir do Art. 129: ${grifos.single().trecho}",
             "Art. 129 - Todo empregado terá direito anualmente ao gozo de um período de férias, sem prejuízo da remuneração."
                 .contains(grifos.single().trecho))

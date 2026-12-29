@@ -88,8 +88,8 @@ internal fun anotar(
     for (g in grifos) {
         val i = g.inicio.coerceIn(0, texto.length)
         val f = g.fim.coerceIn(i, texto.length)
-        // texto escuro sobre a cor do grifo, legível também no tema escuro
-        addStyle(SpanStyle(background = CoresGrifo.cor(g.cor), color = Color(0xFF1C1B1F)), i, f)
+        // cor do texto própria de cada grifo (branco nas cores escuras), legível também no tema escuro
+        addStyle(SpanStyle(background = CoresGrifo.cor(g.cor), color = CoresGrifo.texto(g.cor)), i, f)
     }
     if (termo.isNotEmpty()) {
         val d = dobrar(texto)

@@ -74,8 +74,8 @@ class CapturasTest {
             }
             grifo(1, "gozo de um período de férias", 0)
             grifo(2, "12 (doze) meses", 3)
-            grifo(3, "30 (trinta) dias corridos", 1)
-            grifo(4, "24 (vinte e quatro) dias corridos", 2)
+            grifo(3, "30 (trinta) dias corridos", 6)
+            grifo(4, "24 (vinte e quatro) dias corridos", 5)
             repo.favoritar(pontos["trabalho-42"]!!.id, true)
             repo.favoritar(pontos["trabalho-1"]!!.id, true)
 

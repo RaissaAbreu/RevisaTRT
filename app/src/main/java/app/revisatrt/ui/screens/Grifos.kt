@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -46,17 +47,31 @@ import app.revisatrt.data.Grifo
 
 /** Cores disponíveis para grifar (tons de marca-texto). */
 object CoresGrifo {
-    val lista = listOf(
-        "Amarelo" to Color(0xFFFFF176),
-        "Verde" to Color(0xFFAED581),
-        "Azul" to Color(0xFF81D4FA),
-        "Rosa" to Color(0xFFF48FB1),
-        "Laranja" to Color(0xFFFFB74D),
-        "Lilás" to Color(0xFFCE93D8),
+    private val escuro = Color(0xFF1C1B1F)
+    private val claro = Color.White
+
+    /**
+     * Índice = número gravado no grifo (não mude a posição de uma cor que já existe:
+     * os grifos feitos mudariam de cor). Rosa virou Vermelho e Lilás virou Roxo.
+     * Terceiro valor: cor do texto sobre o grifo (branco nas cores escuras).
+     */
+    private val cores = listOf(
+        Triple("Amarelo", Color(0xFFFFEE58), escuro),
+        Triple("Verde", Color(0xFF81C784), escuro),
+        Triple("Azul", Color(0xFF64B5F6), escuro),
+        Triple("Vermelho", Color(0xFFE53935), claro),
+        Triple("Laranja", Color(0xFFFFA726), escuro),
+        Triple("Roxo", Color(0xFF8E24AA), claro),
+        Triple("Azul escuro", Color(0xFF1A3A8A), claro),
     )
 
-    fun cor(i: Int) = lista[i.coerceIn(0, lista.lastIndex)].second
-    fun nome(i: Int) = lista[i.coerceIn(0, lista.lastIndex)].first
+    /** Ordem na barra: amarelo, vermelho, azul, verde, roxo, laranja, azul escuro. */
+    val lista: List<Pair<Int, Pair<String, Color>>> = listOf(0, 3, 2, 1, 5, 4, 6).map { it to (cores[it].first to cores[it].second) }
+
+    private fun item(i: Int) = cores[i.coerceIn(0, cores.lastIndex)]
+    fun cor(i: Int) = item(i).second
+    fun nome(i: Int) = item(i).first
+    fun texto(i: Int) = item(i).third
 }
 
 /**
@@ -151,24 +166,26 @@ fun BarraAcoesGrifo(
                     "“${sel.trecho}”", style = MaterialTheme.typography.bodySmall, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp),
                 )
+                TextButton(onClick = { aoCopiar(sel.trecho); barra.fechar() }) { Text("Copiar") }
+                if (sobrepostos.isNotEmpty()) {
+                    TextButton(onClick = { aoRemover(sobrepostos); barra.fechar() }) { Text("Remover") }
+                }
                 IconButton(onClick = { barra.fechar() }) { Icon(Icons.Filled.Close, "Fechar") }
             }
+            // as 7 cores sozinhas na linha de baixo (cabem em telas estreitas)
             Row(
-                Modifier.horizontalScroll(rememberScrollState()),
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                TextButton(onClick = { aoCopiar(sel.trecho); barra.fechar() }) { Text("Copiar") }
-                CoresGrifo.lista.forEachIndexed { i, (nome, cor) ->
+                CoresGrifo.lista.forEach { (i, nomeECor) ->
+                    val (nome, cor) = nomeECor
                     Box(
                         Modifier.size(36.dp).clip(CircleShape).background(cor)
                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                             .semantics { contentDescription = "Grifar em $nome" }
                             .clickable { aoGrifar(sel, i); barra.fechar() },
                     )
-                }
-                if (sobrepostos.isNotEmpty()) {
-                    TextButton(onClick = { aoRemover(sobrepostos); barra.fechar() }) { Text("Remover") }
                 }
             }
         }

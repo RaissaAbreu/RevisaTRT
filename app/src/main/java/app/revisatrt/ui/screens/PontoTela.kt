@@ -235,7 +235,7 @@ fun PontoTela(id: Long, nav: Nav) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "“${g.trecho}”",
-                            style = MaterialTheme.typography.bodyMedium, color = Color(0xFF1C1B1F),
+                            style = MaterialTheme.typography.bodyMedium, color = CoresGrifo.texto(g.cor),
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
                                 .background(CoresGrifo.cor(g.cor)).padding(horizontal = 8.dp, vertical = 4.dp),
                         )
